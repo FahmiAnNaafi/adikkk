@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Happy Birthday ✨</title>
+<meta name="claude:search" content="Website ucapan ulang tahun interaktif bertema pastel. Ada halaman pembuka dengan kue, surat digital dengan animasi amplop, galeri polaroid, kejutan tiup lilin, confetti, balon, dan musik latar. Mirip kartu ucapan digital atau birthday card online.">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,500&family=Quicksand:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/framer-motion@10.16.4/dist/framer-motion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.400.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+  :root{color-scheme:light;--pink:#ffd1dc;--blue:#cde7ff;--lav:#e3d4ff;--cream:#fff8ee;--peach:#ffdcc7;--ink:#6b5b7b}
+  html{scroll-behavior:smooth;box-sizing:border-box}
+  body{margin:0;font-family:'Quicksand',sans-serif;color:var(--ink);background:linear-gradient(160deg,var(--cream),#ffeef3 40%,#eaf3ff 75%,#f1e8ff);background-attachment:fixed;
+    padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);overflow-x:hidden}
+  .serif{font-family:'Playfair Display',serif}
+  .glass{background:rgba(255,255,255,.62);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.8);box-shadow:0 10px 40px rgba(190,160,220,.2)}
+  .btn{border-radius:999px;padding:.8rem 1.6rem;font-weight:700;background:linear-gradient(135deg,#ffb7cb,#c9b3ff);color:#fff;box-shadow:0 8px 22px rgba(201,179,255,.5);display:inline-flex;gap:.5rem;align-items:center;cursor:pointer;border:0}
+  .btn.alt{background:rgba(255,255,255,.85);color:var(--ink);box-shadow:0 6px 18px rgba(190,160,220,.25)}
+  .caret::after{content:'|';animation:blink 1s infinite;margin-left:2px}
+  @keyframes blink{50%{opacity:0}}
+  @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.7)}50%{opacity:1;transform:scale(1.15)}}
+  @keyframes flick{0%,100%{transform:scaleY(1) rotate(-2deg)}50%{transform:scaleY(1.15) rotate(2deg)}}
+  .flame{transform-origin:50% 100%;animation:flick .5s infinite ease-in-out}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="confetti" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60"></canvas>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback, createElement: h } = React;
+
+/* ============ KUSTOMISASI — ubah di sini ============ */
+const CONFIG = {
+  name: "ADIKK",            // nama penerima
+  from: "F", // nama pengirim
+  intro: "HBD YHH ADIKK. Semoga hari ini menjadi awal dari banyak hal baik untuk adikk.",
+  letter: [
+"HI ADIKKK,",
+  "Happy birthday! Semoga kamu selalu diberi kesehatan, kebahagiaan, dan kemudahan dalam setiap langkah.",
+  "Semoga semua hal yang sedang kamu usahakan bisa tercapai, one step at a time.",
+  "Funny how life works. Setelah sekian lama cuma saling tahu kabar lewat social media, akhirnya sekarang bisa ngobrol langsung.",
+  "It's nice to catch up and share little moments again. Terima kasih sudah menjadi bagian dari cerita kecil yang menyenangkan akhir-akhir ini.",
+  "Wishing you nothing but good things ahead. Enjoy your special day!",
+  "Best wishes,",
+  "{from}",
+  ],
+  photos: [ // isi src dengan URL foto / data URL. Kosongkan untuk placeholder.
+    { src: "foto1.jpeg", caption: "✨" },
+    { src: "foto2.jpeg", caption: "✨" },
+    { src: "foto3.jpeg", caption: "🌸" },
+    { src: "foto4.jpeg", caption: "🌸" },
+  ],
+  surprises: [
+     "Semoga tahun ini membawa banyak pengalaman baru yhh ✨",
+     "Don't forget to enjoy the little things in life 🌿",
+     "Semoga segala urusanmu selalu diberi kelancaran 🤞",
+    "Keep growing, keep learning, and stay positive! 🌻",
+     "Jangan lupa tidurrr ☕",
+  ],
+  wishes: [
+    "Semoga semua yang kamu harapkan diam-diam, jadi nyata tahun ini 🌠",
+    "Semoga kamu selalu pulang ke tempat yang bikin tenang 🏡",
+    "Semoga kebahagiaan nggak pernah kehabisan alamat ke kamu 💫",
+  ],
+};
+/* ====================================================== */
+
+/* ---- Framer Motion (dengan fallback bila gagal dimuat) ---- */
+const FM = window.Motion || {};
+const strip = (p) => { const o = {}; for (const k in p) if (!/^(initial|animate|exit|transition|whileHover|whileTap|whileInView|viewport|variants|layout)$/.test(k)) o[k] = p[k]; return o; };
+const motion = FM.motion || new Proxy({}, { get: (_, t) => (p) => h(t, strip(p)) });
+const AnimatePresence = FM.AnimatePresence || (({ children }) => children);
+
+/* ---- Lucide ---- */
+const Icon = ({ name, size = 20, className = "", fill = "none" }) => {
+  const node = window.lucide && window.lucide.icons && window.lucide.icons[name];
+  if (!node) return null;
+  const kids = node[0] === "svg" ? node[2] : node;
+  return h("svg", { xmlns: "http://www.w3.org/2000/svg", width: size, height: size, viewBox: "0 0 24 24", fill, stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", className },
+    kids.map(([tag, attrs], i) => h(tag, { key: i, ...attrs })));
+};
+
+/* ---- Confetti ---- */
+const confetti = (() => {
+  let parts = [], raf = null;
+  const cv = () => document.getElementById("confetti");
+  const colors = ["#ffb7cb", "#b9d9ff", "#d5c0ff", "#ffd9c2", "#fff1b8", "#ffffff"];
+  const loop = () => {
+    const c = cv(), x = c.getContext("2d");
+    c.width = innerWidth; c.height = innerHeight;
+    x.clearRect(0, 0, c.width, c.height);
+    parts = parts.filter(p => p.y < c.height + 20);
+    parts.forEach(p => {
+      p.vy += .06; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c;
+      if (p.s) { x.beginPath(); x.arc(0, 0, p.w / 2, 0, 7); x.fill(); } else x.fillRect(-p.w / 2, -p.w / 4, p.w, p.w / 2);
+      x.restore();
+    });
+    raf = parts.length ? requestAnimationFrame(loop) : null;
+    if (!raf) x.clearRect(0, 0, c.width, c.height);
+  };
+  return (n = 120) => {
+    for (let i = 0; i < n; i++) parts.push({ x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .35, vx: (Math.random() - .5) * 11, vy: -Math.random() * 10 - 3, w: 6 + Math.random() * 7, r: 0, vr: (Math.random() - .5) * .3, c: colors[i % colors.length], s: Math.random() > .6 });
+    if (!raf) raf = requestAnimationFrame(loop);
+  };
+})();
+
+/* ---- Musik (WebAudio, mulai hanya setelah klik) ---- */
+const music = (() => {
+  let ctx, on = false, timer, gain;
+  const N = { C: 523, D: 587, E: 659, F: 698, G: 784, A: 880, B: 932, c: 1047 };
+  const song = [["G",.5],["G",.25],["A",1],["G",1],["c",1],["B",2],["G",.5],["G",.25],["A",1],["G",1],["D",1],["c",2],["G",.5],["G",.25],["G",1],["E",1],["C",1],["B",1],["A",1],["F",.5],["F",.25],["E",1],["C",1],["D",1],["C",2]];
+  const play = () => {
+    if (!on) return; let t = ctx.currentTime + .1;
+    song.forEach(([n, d]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "triangle"; o.frequency.value = N[n] / 2;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.5, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + d * .55);
+      o.connect(g); g.connect(gain); o.start(t); o.stop(t + d * .6); t += d * .55; });
+    timer = setTimeout(play, (t - ctx.currentTime + 1) * 1000);
+  };
+  return { toggle() {
+    if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); gain = ctx.createGain(); gain.gain.value = .12; gain.connect(ctx.destination); }
+    on = !on; if (on) { ctx.resume(); play(); } else { clearTimeout(timer); ctx.suspend(); }
+    return on; } };
+})();
+
+/* ---- Hooks & util ---- */
+const useTyping = (text, run, speed = 45) => {
+  const [s, setS] = useState("");
+  useEffect(() => { if (!run) { setS(""); return; } let i = 0; const id = setInterval(() => { i++; setS(text.slice(0, i)); if (i >= text.length) clearInterval(id); }, speed); return () => clearInterval(id); }, [text, run]);
+  return s;
+};
+const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+
+/* ---- Dekorasi ---- */
+const Floaters = ({ count = 14 }) => {
+  const items = React.useMemo(() => Array.from({ length: count }, (_, i) => ({ i, icon: ["Heart", "Star", "Sparkles", "Flower2"][i % 4], left: Math.random() * 100, size: 14 + Math.random() * 16, dur: 9 + Math.random() * 9, delay: -Math.random() * 12, color: ["#ffb7cb", "#b9d9ff", "#d5c0ff", "#ffcfb0"][i % 4] })), []);
+  return h("div", { className: "fixed inset-0 overflow-hidden pointer-events-none", style: { zIndex: 0 } },
+    items.map(o => h(motion.div, { key: o.i, className: "absolute", style: { left: o.left + "%", bottom: -40, color: o.color, opacity: .7 },
+      animate: { y: [0, -(innerHeight + 80)], x: [0, 20, -20, 0], rotate: [0, 40] }, transition: { duration: o.dur, repeat: Infinity, delay: o.delay, ease: "linear" } },
+      h(Icon, { name: o.icon, size: o.size, fill: o.icon === "Heart" || o.icon === "Star" ? "currentColor" : "none" }))));
+};
+
+const Glitter = ({ n = 10 }) => h("div", { className: "absolute inset-0 pointer-events-none" },
+  Array.from({ length: n }, (_, i) => h("span", { key: i, className: "absolute text-yellow-200", style: { left: (i * 37 % 100) + "%", top: (i * 53 % 100) + "%", animation: `twinkle ${2 + (i % 4)}s ${i * .3}s infinite` } }, h(Icon, { name: "Sparkles", size: 12 + (i % 3) * 5 }))));
+
+const Cake = ({ lit, onClick, size = 220 }) => h("svg", { viewBox: "0 0 200 190", width: size, onClick, style: { cursor: onClick ? "pointer" : "default", overflow: "visible" } },
+  h("ellipse", { cx: 100, cy: 176, rx: 88, ry: 9, fill: "#e3d4ff" }),
+  h("rect", { x: 28, y: 110, width: 144, height: 62, rx: 14, fill: "#ffd1dc" }),
+  h("rect", { x: 46, y: 70, width: 108, height: 46, rx: 12, fill: "#fff8ee", stroke: "#ffe3c9", strokeWidth: 2 }),
+  h("path", { d: "M46 88q9 14 18 0t18 0 18 0 18 0 18 0 18 0v-6H46z", fill: "#ffb7cb" }),
+  h("path", { d: "M28 128q12 16 24 0t24 0 24 0 24 0 24 0 24 0v-8H28z", fill: "#fff", opacity: .9 }),
+  [0, 1, 2].map(i => h("circle", { key: "d" + i, cx: 56 + i * 44, cy: 150, r: 5, fill: ["#b9d9ff", "#d5c0ff", "#ffdcc7"][i] })),
+  [74, 100, 126].map((x, i) => h("g", { key: i },
+    h("rect", { x: x - 3, y: 44, width: 6, height: 28, rx: 3, fill: ["#b9d9ff", "#d5c0ff", "#ffdcc7"][i] }),
+    lit && h("g", { className: "flame", style: { transformOrigin: `${x}px 44px`, animationDelay: i * .15 + "s" } },
+      h("ellipse", { cx: x, cy: 34, rx: 5, ry: 9, fill: "#ffc857" }), h("ellipse", { cx: x, cy: 37, rx: 2.5, ry: 5, fill: "#fff3b0" })),
+    !lit && h("path", { d: `M${x} 40q-6-10 2-18`, stroke: "#c9bfd6", strokeWidth: 2, fill: "none", opacity: .6 }))));
+
+const Section = ({ children, id, className = "" }) => h("section", { id, className: "relative min-h-screen flex flex-col items-center justify-center px-5 py-16 " + className, style: { zIndex: 1 } }, children);
+const Title = ({ children, sub }) => h("div", { className: "text-center mb-8" },
+  h("h2", { className: "serif text-3xl md:text-4xl" }, children), sub && h("p", { className: "opacity-70 mt-2" }, sub));
+const fade = { initial: { opacity: 0, y: 30 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: .8 } };
+
+/* ---- Opening ---- */
+const Opening = ({ onOpen }) => h(Section, {},
+  h(Glitter, { n: 14 }),
+  h(motion.div, { animate: { y: [0, -10, 0] }, transition: { duration: 4, repeat: Infinity, ease: "easeInOut" } }, h(Cake, { lit: true, size: 230 })),
+  h(motion.h1, { className: "serif text-3xl md:text-5xl text-center mt-8 leading-tight", initial: { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 }, transition: { delay: .3, duration: 1 } }, "Someone Special Has a Birthday Today!"),
+  h("p", { className: "opacity-70 mt-3 text-center" }, "hbd yhh adikk ✨"),
+  h(motion.button, { className: "btn mt-8", onClick: onOpen, whileHover: { scale: 1.05 }, whileTap: { scale: .95 } }, h(Icon, { name: "Gift", size: 20 }), "klik ini dik"));
+
+/* ---- Greeting ---- */
+const Greeting = ({ run }) => {
+  const txt = useTyping(CONFIG.intro, run, 50);
+  return h(Section, { id: "top" },
+    h(Glitter, {}),
+    h(motion.p, { className: "tracking-[.3em] text-sm uppercase opacity-60", initial: { opacity: 0 }, animate: { opacity: .6 }, transition: { delay: .3 } }, "a little gift for"),
+    h(motion.h1, { className: "serif text-5xl md:text-7xl text-center mt-3", style: { background: "linear-gradient(135deg,#ff9fba,#b497ff,#7fb8ff)", WebkitBackgroundClip: "text", color: "transparent" }, initial: { scale: .8, opacity: 0 }, animate: { scale: 1, opacity: 1 }, transition: { type: "spring", duration: 1.4 } }, "Happy Birthday!"),
+    h(motion.p, { className: "serif italic text-3xl md:text-4xl mt-4", initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { delay: .8 } }, CONFIG.name),
+    h("p", { className: "mt-8 max-w-md text-center text-lg min-h-[4.5rem] " + (txt.length < CONFIG.intro.length ? "caret" : "") }, txt),
+    h("a", { href: "#letter", className: "mt-10 opacity-60 animate-bounce" }, h(Icon, { name: "ChevronDown", size: 30 })));
+};
+
+/* ---- Letter ---- */
+const Letter = () => {
+  const [open, setOpen] = useState(false);
+  const fill = (s) => s.replace("{name}", CONFIG.name).replace("{from}", CONFIG.from);
+  return h(Section, { id: "letter" },
+    h(Title, { sub: "Just a little birthday note for you" }, "A Letter For You"),
+    h(motion.div, { ...fade, className: "relative w-full max-w-md flex flex-col items-center" },
+      !open && h(motion.div, { className: "relative w-72 h-48", exit: { opacity: 0 } },
+        h("div", { className: "absolute inset-0 rounded-2xl", style: { background: "linear-gradient(135deg,#ffd1dc,#e3d4ff)", boxShadow: "0 14px 40px rgba(190,160,220,.35)" } }),
+        h("div", { className: "absolute inset-0 flex items-center justify-center text-white/90" }, h(Icon, { name: "Heart", size: 44, fill: "currentColor" }))),
+      open && h(motion.div, { className: "glass rounded-3xl p-7 md:p-9 w-full", initial: { opacity: 0, y: 60, scale: .9 }, animate: { opacity: 1, y: 0, scale: 1 }, transition: { duration: .9, type: "spring" },
+        style: { backgroundImage: "repeating-linear-gradient(transparent,transparent 31px,rgba(201,179,255,.25) 32px)", backgroundColor: "rgba(255,252,246,.85)" } },
+        CONFIG.letter.map((p, i) => h(motion.p, { key: i, className: (i === 0 || i >= CONFIG.letter.length - 2 ? "serif italic text-xl " : "") + "mb-4 leading-8", initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { delay: .6 + i * .45 } }, fill(p)))),
+      h("div", { className: "mt-6" },
+        h(motion.button, { className: "btn " + (open ? "alt" : ""), onClick: () => { setOpen(!open); if (!open) confetti(40); }, whileTap: { scale: .95 } }, h(Icon, { name: open ? "X" : "Mail", size: 20 }), open ? "Close Letter" : "Read My Message"))));
+};
+
+/* ---- Memories ---- */
+const Memories = () => {
+  const [sel, setSel] = useState(null);
+  const tilt = [-4, 3, -2, 5, -3, 2];
+  const Pic = ({ p, big }) => p.src ? h("img", { src: p.src, alt: p.caption, className: "w-full h-full object-cover" })
+    : h("div", { className: "w-full h-full flex flex-col items-center justify-center gap-2 text-white/90", style: { background: "linear-gradient(135deg,#ffd1dc,#cde7ff)" } }, h(Icon, { name: "Camera", size: big ? 56 : 32 }), h("span", { className: "text-xs" }, "Ganti dengan fotomu"));
+  return h(Section, { id: "memories" },
+    h(Title, { sub: "Klik foto untuk memperbesar" }, "Our Little Memories"),
+    h("div", { className: "grid grid-cols-2 md:grid-cols-4 gap-5 md:gap-8 max-w-4xl w-full" },
+      CONFIG.photos.map((p, i) => h(motion.button, { key: i, ...fade, transition: { duration: .7, delay: i * .1 }, whileHover: { scale: 1.06, rotate: 0, y: -6 }, onClick: () => setSel(p), className: "bg-white p-2 pb-3 rounded-md text-left relative", style: { rotate: tilt[i % 6] + "deg", boxShadow: "0 10px 28px rgba(150,120,190,.25)" } },
+        h("div", { className: "absolute -top-3 left-1/2 -translate-x-1/2 w-12 h-5 rounded-sm opacity-80", style: { background: "rgba(255,209,220,.8)" } }),
+        h("div", { className: "aspect-square overflow-hidden" }, h(Pic, { p })),
+        h("p", { className: "serif italic text-sm text-center mt-2" }, p.caption)))),
+    h(AnimatePresence, {}, sel && h(motion.div, { key: "lb", className: "fixed inset-0 flex items-center justify-center p-6", style: { zIndex: 70, background: "rgba(107,91,123,.55)", backdropFilter: "blur(6px)" }, initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, onClick: () => setSel(null) },
+      h(motion.div, { className: "bg-white p-3 pb-5 rounded-md w-full max-w-sm", initial: { scale: .8, rotate: -4 }, animate: { scale: 1, rotate: 0 }, onClick: e => e.stopPropagation() },
+        h("div", { className: "aspect-square overflow-hidden" }, h(Pic, { p: sel, big: true })),
+        h("p", { className: "serif italic text-center mt-3 text-lg" }, sel.caption),
+        h("button", { className: "btn alt mx-auto mt-3", onClick: () => setSel(null) }, h(Icon, { name: "X", size: 16 }), "Tutup")))));
+};
+
+/* ---- Surprise ---- */
+const Surprise = () => {
+  const [lit, setLit] = useState(true);
+  const [msg, setMsg] = useState("");
+  const [balloons, setBalloons] = useState([]);
+  const pop = (m) => { setMsg(m); };
+  const blow = () => {
+    if (lit) { setLit(false); confetti(160); pop("Make a wish dulu, ya… 🌙"); setBalloons(Array.from({ length: 9 }, (_, i) => ({ id: Date.now() + i, left: 5 + i * 11, c: ["#ffb7cb", "#b9d9ff", "#d5c0ff", "#ffdcc7"][i % 4], d: 5 + Math.random() * 3 }))); setTimeout(() => setBalloons([]), 9500); }
+    else { setLit(true); pop(""); }
+  };
+  return h(Section, { id: "surprise" },
+    h(Title, { sub: "Klik kuenya, tiup lilinnya, atau buat harapan" }, "Birthday Surprise"),
+    h(motion.div, { whileTap: { scale: .96 } }, h(Cake, { lit, size: 240, onClick: () => { confetti(60); pop(rnd(CONFIG.surprises)); } })),
+    h("div", { className: "flex flex-wrap gap-3 justify-center mt-8" },
+      h("button", { className: "btn", onClick: blow }, h(Icon, { name: lit ? "Wind" : "Flame", size: 20 }), lit ? "Tiup lilinnya" : "Nyalain lagi"),
+      h("button", { className: "btn alt", onClick: () => { confetti(80); pop(rnd(CONFIG.surprises)); } }, h(Icon, { name: "PartyPopper", size: 20 }), "Surprise Me"),
+      h("button", { className: "btn alt", onClick: () => { confetti(50); pop(rnd(CONFIG.wishes)); } }, h(Icon, { name: "Star", size: 20 }), "Make a Wish")),
+    h("div", { className: "mt-8 min-h-[5rem] max-w-sm" }, h(AnimatePresence, { mode: "wait" }, msg && h(motion.div, { key: msg, className: "glass rounded-2xl px-6 py-4 text-center serif italic text-lg", initial: { opacity: 0, y: 16, scale: .95 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0 } }, msg))),
+    h("div", { className: "fixed inset-0 pointer-events-none overflow-hidden", style: { zIndex: 55 } },
+      balloons.map(b => h(motion.div, { key: b.id, className: "absolute", style: { left: b.left + "%", bottom: -120 }, animate: { y: -(innerHeight + 200), x: [0, 18, -18, 0] }, transition: { duration: b.d, ease: "easeOut" } },
+        h("svg", { width: 48, height: 80, viewBox: "0 0 48 80" }, h("ellipse", { cx: 24, cy: 28, rx: 21, ry: 26, fill: b.c }), h("ellipse", { cx: 16, cy: 18, rx: 5, ry: 8, fill: "#fff", opacity: .5 }), h("path", { d: "M24 54q-6 12 0 24", stroke: "#c9bfd6", fill: "none", strokeWidth: 1.5 }))))));
+};
+
+/* ---- Closing ---- */
+const Closing = ({ onReplay }) => h(Section, { id: "closing" },
+  h(Glitter, { n: 22 }),
+  h(motion.div, { ...fade, className: "text-center max-w-lg" },
+    h("p", { className: "serif text-2xl md:text-3xl leading-relaxed" }, "Once again, Happy Birthday!"),
+    h("p", { className: "mt-4 text-lg leading-8 opacity-85" }, "May this new chapter bring you endless happiness, beautiful memories, and everything your heart wishes for."),
+    h("div", { className: "flex justify-center gap-3 mt-6 text-yellow-300" }, [0, 1, 2, 3, 4].map(i => h("span", { key: i, style: { animation: `twinkle ${2 + i * .4}s ${i * .25}s infinite` } }, h(Icon, { name: "Star", size: 22 + (i % 2) * 8, fill: "currentColor" })))),
+    h(motion.button, { className: "btn mt-10", onClick: onReplay, whileHover: { scale: 1.05 }, whileTap: { scale: .95 } }, h(Icon, { name: "RotateCcw", size: 20 }), "Replay Surprise")));
+
+/* ---- App ---- */
+const App = () => {
+  const [stage, setStage] = useState("opening");
+  const [wipe, setWipe] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const open = () => { setWipe(true); setTimeout(() => { setStage("main"); window.scrollTo({ top: 0 }); setTimeout(() => { setWipe(false); confetti(180); }, 300); }, 900); };
+  const replay = () => { setWipe(true); setTimeout(() => { setStage("opening"); window.scrollTo({ top: 0 }); setWipe(false); }, 800); };
+  const toggleMusic = () => setPlaying(music.toggle());
+  return h("div", {},
+    h(Floaters, {}),
+    h("button", { onClick: toggleMusic, "aria-label": "Toggle music", className: "fixed right-4 glass rounded-full p-3", style: { zIndex: 65, top: "calc(env(safe-area-inset-top,0px) + 16px)" } }, h(Icon, { name: playing ? "Music" : "VolumeX", size: 22 })),
+    stage === "opening" ? h(Opening, { onOpen: open }) : h("main", {}, h(Greeting, { run: true }), h(Letter, {}), h(Memories, {}), h(Surprise, {}), h(Closing, { onReplay: replay })),
+    h(AnimatePresence, {}, wipe && h(motion.div, { key: "wipe", className: "fixed inset-0 flex items-center justify-center", style: { zIndex: 80, background: "linear-gradient(135deg,#ffd1dc,#e3d4ff,#cde7ff)" }, initial: { clipPath: "circle(0% at 50% 50%)" }, animate: { clipPath: "circle(150% at 50% 50%)" }, exit: { opacity: 0 }, transition: { duration: .8 } },
+      h(motion.div, { className: "text-white", animate: { scale: [1, 1.3, 1] }, transition: { duration: 1, repeat: Infinity } }, h(Icon, { name: "Heart", size: 56, fill: "currentColor" })))));
+};
+
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script>
+</body>
+</html>
